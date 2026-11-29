@@ -126,9 +126,20 @@ impl Keeper {
         if all.len() == live.bootstrap_nodes.len() || self.calls_in_flight > 0 {
             return Ok(Value::Null);
         }
-        (self.shim)("destroyNode", &json!([]), 0)?;
-        self.live = None;
+        self.retire();
         self.spawn(all)
+    }
+
+    // The shim drops its node at destroyNode whatever the library answers: a failed
+    // teardown means nim-ffi's threads did not stop in time, not that the node is
+    // still there. So the keeper drops it too, and the next call creates one again.
+    fn retire(&mut self) {
+        if let Err(e) = (self.shim)("destroyNode", &json!([]), 0) {
+            eprintln!(
+                "membership_allocation_client: the allocation node did not stop cleanly: {e}"
+            );
+        }
+        self.live = None;
     }
 }
 
@@ -165,11 +176,7 @@ pub fn retire_when_idle(keeper: &Mutex<Keeper>, idle: Duration) {
     if !idle_long_enough || keeper.calls_in_flight > 0 {
         return;
     }
-    if let Err(e) = (keeper.shim)("destroyNode", &json!([]), 0) {
-        eprintln!("membership_allocation_client: the allocation node did not stop: {e}");
-        return;
-    }
-    keeper.live = None;
+    keeper.retire();
 }
 
 #[cfg(not(test))]
@@ -278,6 +285,10 @@ mod tests {
     type Calls = Arc<StdMutex<Vec<(String, Value, i32)>>>;
 
     fn recording(key_dir: Option<PathBuf>) -> (Mutex<Keeper>, Calls) {
+        recording_with(key_dir, false)
+    }
+
+    fn recording_with(key_dir: Option<PathBuf>, teardown_fails: bool) -> (Mutex<Keeper>, Calls) {
         let calls = Arc::new(StdMutex::new(Vec::new()));
         let seen = Arc::clone(&calls);
         let shim: Shim = Arc::new(move |method, args, wait_ms| {
@@ -286,6 +297,9 @@ mod tests {
                 .push((method.to_owned(), args.clone(), wait_ms));
             match method {
                 "newPrivateKey" => Ok(json!("0a0b0c")),
+                "destroyNode" if teardown_fails => {
+                    Err("destroyNode: libp2p_ctx_destroy failed (rc=1)".to_owned())
+                }
                 _ => Ok(Value::Null),
             }
         });
@@ -401,6 +415,28 @@ mod tests {
 
         create_with(&keeper, &["A"]).unwrap();
         assert_eq!(methods(&calls).last().unwrap(), "createNode");
+    }
+
+    #[test]
+    fn a_node_whose_teardown_failed_is_created_again() {
+        let (keeper, calls) = recording_with(None, true);
+        create_with(&keeper, &["A"]).unwrap();
+        retire_when_idle(&keeper, Duration::ZERO);
+        create_with(&keeper, &["A"]).unwrap();
+        assert_eq!(methods(&calls), ["createNode", "destroyNode", "createNode"]);
+
+        create_with(&keeper, &["A", "B"]).unwrap();
+        create_with(&keeper, &["A", "B"]).unwrap();
+        assert_eq!(
+            methods(&calls),
+            [
+                "createNode",
+                "destroyNode",
+                "createNode",
+                "destroyNode",
+                "createNode"
+            ]
+        );
     }
 
     #[test]

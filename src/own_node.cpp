@@ -2,11 +2,13 @@
 
 #include <chrono>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <future>
 #include <mutex>
+#include <set>
 #include <shared_mutex>
 #include <string>
 #include <utility>
@@ -26,7 +28,15 @@ constexpr int kCallWaitMs = 10000;
 constexpr int kWaitSlackMs = 5000;
 constexpr int64_t kDefaultRequestMs = 10000;
 constexpr int64_t kReadMaxBytes = 1 << 20;
-constexpr int64_t kMaxConnections = 32;
+// nim-libp2p keeps every connection it opens until something closes it. One service
+// discovery lookup asks up to Default_K_lookup peers in each of Default_M_buckets
+// buckets, and Kademlia's join reaches its DefaultReplication closest peers: the
+// connection limit fits one of each, the bootstrap peers and one request, and
+// close_idle() closes what lookups leave behind.
+constexpr int64_t kLookupBuckets = 16;
+constexpr int64_t kLookupPeersPerBucket = 5;
+constexpr int64_t kKadReplication = 20;
+constexpr char kSlotsTaken[] = "connections limit reached";
 constexpr char kLoopbackListen[] = "/ip4/127.0.0.1/tcp/0";
 constexpr char kAlphabet[] =
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -217,6 +227,24 @@ void onRecords(int code, const ExtendedRecordsResponse* found, const char* messa
     settle(user_data, std::move(reply));
 }
 
+// A lookup in flight. Its walk is counted until Nim answers, not until the caller stops
+// waiting: the binding cannot cancel a lookup, so a walk nobody waits for keeps dialing.
+struct Walk {
+    Promise* promise;
+    uint64_t generation;
+};
+
+void walk_ended(uint64_t generation);
+
+void onWalked(int code, const ExtendedRecordsResponse* found, const char* message,
+              void* user_data) {
+    auto* walk = static_cast<Walk*>(user_data);
+    Promise* promise = walk->promise;
+    walk_ended(walk->generation);
+    delete walk;
+    onRecords(code, found, message, promise);
+}
+
 template <class Submit>
 Reply await(const char* what, int64_t wait_ms, Submit&& submit) {
     auto* promise = new Promise();
@@ -285,7 +313,8 @@ public:
         cfg.transport = TRANSPORT_TYPE_TCP;
         cfg.bootstrapNodes = LibP2PSeq_BootstrapNode{nodes.data(), nodes.size()};
         cfg.privKey = borrowed(key);
-        cfg.maxConnections = kMaxConnections;
+        cfg.maxConnections = kLookupBuckets * kLookupPeersPerBucket + kKadReplication +
+                             static_cast<int64_t>(nodes.size()) + 1;
         cfg.maxConnsPerPeer = 1;
         cfg.natExplicitIp = nimffi_str("");
 
@@ -295,8 +324,13 @@ public:
         if (!reply.ok) return reply;
         if (!reply.created) return failure("libp2p_ctx_create failed: no context returned");
 
-        std::unique_lock<std::shared_mutex> writing(m_ctx_lock);
-        m_ctx = reply.created;
+        {
+            std::unique_lock<std::shared_mutex> writing(m_ctx_lock);
+            m_ctx = reply.created;
+        }
+        new_generation();
+        std::lock_guard<std::mutex> keeping(m_keep_lock);
+        m_bootstrap = std::set<std::string>(peer_ids.begin(), peer_ids.end());
         return success();
     }
 
@@ -314,6 +348,7 @@ public:
             doomed = m_ctx;
             m_ctx = nullptr;
         }
+        new_generation();
         if (!doomed) return success();
         const int rc = libp2p_ctx_destroy(doomed);
         if (rc != NIMFFI_RET_OK) {
@@ -359,11 +394,55 @@ public:
         query.serviceData = borrowed(data);
         Reply reply = with_context("Failed to lookup", wait_ms > 0 ? wait_ms : kCallWaitMs,
                                    [&](LibP2PCtx* ctx, Promise* p) {
+                                       auto* walk = new Walk{p, walk_started()};
                                        return libp2p_ctx_service_disco_lookup(ctx, &query,
-                                                                              &onRecords, p);
+                                                                              &onWalked, walk);
                                    });
         if (reply.ok && reply.value.is_null()) reply.value = json::array();
+        std::set<std::string> advertisers;
+        for (const auto& record : reply.ok ? reply.value : json::array()) {
+            const json peer = record.value("peerId", json());
+            if (peer.is_string()) advertisers.insert(peer.get<std::string>());
+        }
+        close_idle(advertisers);
         return reply;
+    }
+
+    // Once no walk is under way, closes every connection but those to the bootstrap
+    // peers, to `advertisers` and to peers a request is talking to. Returns how many.
+    size_t close_idle(const std::set<std::string>& advertisers) {
+        std::lock_guard<std::mutex> releasing(m_releasing);
+        if (walking()) return 0;
+        const Reply peers = with_context("Failed to get connected peers", kCallWaitMs,
+                                         [](LibP2PCtx* ctx, Promise* p) {
+                                             return libp2p_ctx_connected_peers_any_direction(
+                                                 ctx, &onPeers, p);
+                                         });
+        if (!peers.ok || !peers.value.is_array()) return 0;
+        size_t closed = 0;
+        for (const auto& seen : peers.value) {
+            const std::string peer = seen.get<std::string>();
+            if (advertisers.count(peer) || kept(peer)) continue;
+            if (walking()) break;
+            const Reply gone = with_context("Failed to disconnect", kCallWaitMs,
+                                            [&](LibP2PCtx* ctx, Promise* p) {
+                                                return libp2p_ctx_disconnect(
+                                                    ctx, nimffi_str(peer.c_str()), &onDone, p);
+                                            });
+            if (gone.ok) ++closed;
+        }
+        if (closed > 0) {
+            std::fprintf(stderr,
+                         "membership_allocation_client: closed %zu of %zu connections lookups "
+                         "left open\n",
+                         closed, peers.value.size());
+        }
+        return closed;
+    }
+
+    void walk_ended(uint64_t generation) {
+        std::lock_guard<std::mutex> counting(m_walk_lock);
+        if (generation == m_generation && m_walks > 0) --m_walks;
     }
 
     Reply request(const json& args) {
@@ -397,10 +476,28 @@ public:
                                            addr_views.size()};
         to_dial.forceDial = false;
         to_dial.timeoutMs = timeout_ms;
-        const Reply dialed = with_context("Failed to dial", timeout_ms + kWaitSlackMs,
-                                          [&](LibP2PCtx* ctx, Promise* p) {
-                                              return libp2p_ctx_dial(ctx, &to_dial, &onDialed, p);
-                                          });
+        const Asking asking(*this, peer_id);
+        const auto dial = [&] {
+            return with_context("Failed to dial", timeout_ms + kWaitSlackMs,
+                                [&](LibP2PCtx* ctx, Promise* p) {
+                                    return libp2p_ctx_dial(ctx, &to_dial, &onDialed, p);
+                                });
+        };
+        Reply dialed = dial();
+        const auto slots_taken = [](const Reply& r) {
+            return !r.ok && r.error.find(kSlotsTaken) != std::string::npos;
+        };
+        if (slots_taken(dialed) && close_idle({}) > 0) dialed = dial();
+        // Still no slot while a walk holds them: nim-libp2p dials past its limit when
+        // asked to, and takes that only with addresses.
+        if (slots_taken(dialed) && !multiaddrs.empty()) {
+            std::fprintf(stderr,
+                         "membership_allocation_client: no free connection for %s; dialing "
+                         "past the limit\n",
+                         peer_id.c_str());
+            to_dial.forceDial = true;
+            dialed = dial();
+        }
         if (!dialed.ok) return failure("protocolRequest: dial failed: " + dialed.error);
         const uint64_t stream =
             dialed.value.is_number_unsigned() ? dialed.value.get<uint64_t>() : 0;
@@ -434,6 +531,48 @@ public:
     }
 
 private:
+    // A peer a request is talking to: close_idle() leaves its connection alone.
+    class Asking {
+    public:
+        Asking(OwnNode& node, std::string peer) : m_node(node), m_peer(std::move(peer)) {
+            std::lock_guard<std::mutex> keeping(m_node.m_keep_lock);
+            m_node.m_asking.insert(m_peer);
+        }
+        ~Asking() {
+            std::lock_guard<std::mutex> keeping(m_node.m_keep_lock);
+            m_node.m_asking.erase(m_node.m_asking.find(m_peer));
+        }
+        Asking(const Asking&) = delete;
+        Asking& operator=(const Asking&) = delete;
+
+    private:
+        OwnNode& m_node;
+        std::string m_peer;
+    };
+
+    bool kept(const std::string& peer) {
+        std::lock_guard<std::mutex> keeping(m_keep_lock);
+        return m_bootstrap.count(peer) > 0 || m_asking.count(peer) > 0;
+    }
+
+    uint64_t walk_started() {
+        std::lock_guard<std::mutex> counting(m_walk_lock);
+        ++m_walks;
+        return m_generation;
+    }
+
+    bool walking() {
+        std::lock_guard<std::mutex> counting(m_walk_lock);
+        return m_walks > 0;
+    }
+
+    // Walks of a node that is gone never count against the next one.
+    void new_generation() {
+        std::lock_guard<std::mutex> counting(m_walk_lock);
+        ++m_generation;
+        m_walks = 0;
+    }
+
     LibP2PCtx* context() {
         std::shared_lock<std::shared_mutex> reading(m_ctx_lock);
         return m_ctx;
@@ -463,6 +602,14 @@ private:
     std::mutex m_creating;
     std::shared_mutex m_ctx_lock;
     LibP2PCtx* m_ctx = nullptr;
+    // Never held across a call into the node: Nim's thread takes it to end a walk.
+    std::mutex m_walk_lock;
+    uint64_t m_generation = 0;
+    int m_walks = 0;
+    std::mutex m_keep_lock;
+    std::set<std::string> m_bootstrap;
+    std::multiset<std::string> m_asking;
+    std::mutex m_releasing;
 };
 
 Reply new_private_key() {
@@ -480,6 +627,10 @@ Reply new_private_key() {
 OwnNode& own_node() {
     static OwnNode node;
     return node;
+}
+
+void walk_ended(uint64_t generation) {
+    own_node().walk_ended(generation);
 }
 
 std::string string_arg(const json& args, size_t index) {
