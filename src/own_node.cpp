@@ -349,12 +349,15 @@ public:
                             });
     }
 
-    Reply lookup(const std::string& service_id, const std::string& service_data) {
+    // A lookup walks the DHT, through every peer it is referred to: it can take longer
+    // than the other calls' fixed wait, so it waits as long as its caller does.
+    Reply lookup(const std::string& service_id, const std::string& service_data,
+                 int64_t wait_ms) {
         const std::vector<uint8_t> data(service_data.begin(), service_data.end());
         LookupRequest query{};
         query.serviceId = nimffi_str(service_id.c_str());
         query.serviceData = borrowed(data);
-        Reply reply = with_context("Failed to lookup", kCallWaitMs,
+        Reply reply = with_context("Failed to lookup", wait_ms > 0 ? wait_ms : kCallWaitMs,
                                    [&](LibP2PCtx* ctx, Promise* p) {
                                        return libp2p_ctx_service_disco_lookup(ctx, &query,
                                                                               &onRecords, p);
@@ -484,7 +487,7 @@ std::string string_arg(const json& args, size_t index) {
     return args[index].get<std::string>();
 }
 
-Reply dispatch(const std::string& method, const json& args) {
+Reply dispatch(const std::string& method, const json& args, int64_t wait_ms) {
     if (method == "createNode") {
         json config = args.is_array() && !args.empty() ? args[0] : json::object();
         if (config.is_string()) config = json::parse(config.get<std::string>(), nullptr, false);
@@ -502,7 +505,7 @@ Reply dispatch(const std::string& method, const json& args) {
         return own_node().register_interest(string_arg(args, 0));
     }
     if (method == "discoLookup") {
-        return own_node().lookup(string_arg(args, 0), string_arg(args, 1));
+        return own_node().lookup(string_arg(args, 0), string_arg(args, 1), wait_ms);
     }
     if (method == "protocolRequest") {
         json blob = args.is_array() && !args.empty() ? args[0] : args;
@@ -515,12 +518,14 @@ Reply dispatch(const std::string& method, const json& args) {
 
 }
 
-extern "C" char* allocation_node_call(const char* method, const char* args_json) {
+extern "C" char* allocation_node_call(const char* method, const char* args_json,
+                                      int64_t wait_ms) {
     json envelope;
     try {
         const std::string name = method ? method : "";
         const json args = json::parse(args_json ? args_json : "null", nullptr, false);
-        Reply reply = args.is_discarded() ? failure("args are not JSON") : dispatch(name, args);
+        Reply reply =
+            args.is_discarded() ? failure("args are not JSON") : dispatch(name, args, wait_ms);
         envelope = json{{"success", reply.ok}, {"value", reply.value}, {"error", reply.error}};
     } catch (const std::exception& e) {
         envelope = json{{"success", false}, {"value", nullptr}, {"error", e.what()}};

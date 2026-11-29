@@ -9,7 +9,8 @@ use serde_json::{json, Value};
 const KEY_FILE: &str = "allocation_node.key";
 const KEY_FILE_BEING_WRITTEN: &str = "allocation_node.key.tmp";
 
-pub type Shim = Arc<dyn Fn(&str, &Value) -> Result<Value, String> + Send + Sync>;
+// The last argument is how long the caller waits, in ms; 0 leaves it to the shim.
+pub type Shim = Arc<dyn Fn(&str, &Value, i32) -> Result<Value, String> + Send + Sync>;
 
 struct Live {
     bootstrap_nodes: Vec<Value>,
@@ -85,7 +86,7 @@ impl Keeper {
             Err(e) if e.kind() == ErrorKind::NotFound => {}
             Err(e) => return Err(format!("{}: {e}", path.display())),
         }
-        let key = (self.shim)("newPrivateKey", &json!([]))?
+        let key = (self.shim)("newPrivateKey", &json!([]), 0)?
             .as_str()
             .filter(|k| is_key(k))
             .map(str::to_owned)
@@ -99,7 +100,7 @@ impl Keeper {
         if let Some(key) = self.key()? {
             config["privKey"] = json!(key);
         }
-        match (self.shim)("createNode", &json!([config.to_string()])) {
+        match (self.shim)("createNode", &json!([config.to_string()]), 0) {
             Ok(_) => {}
             Err(e) if e.contains("already created") => {}
             Err(e) => return Err(e),
@@ -125,13 +126,18 @@ impl Keeper {
         if all.len() == live.bootstrap_nodes.len() || self.calls_in_flight > 0 {
             return Ok(Value::Null);
         }
-        (self.shim)("destroyNode", &json!([]))?;
+        (self.shim)("destroyNode", &json!([]), 0)?;
         self.live = None;
         self.spawn(all)
     }
 }
 
-pub fn call(keeper: &Mutex<Keeper>, method: &str, args: &Value) -> Result<Value, String> {
+pub fn call(
+    keeper: &Mutex<Keeper>,
+    method: &str,
+    args: &Value,
+    timeout_ms: i32,
+) -> Result<Value, String> {
     if method == "createNode" {
         let wanted = wanted_nodes(args)?;
         return lock(keeper).create(wanted);
@@ -141,7 +147,7 @@ pub fn call(keeper: &Mutex<Keeper>, method: &str, args: &Value) -> Result<Value,
         keeper.calls_in_flight += 1;
         Arc::clone(&keeper.shim)
     };
-    let reply = shim(method, args);
+    let reply = shim(method, args, timeout_ms);
     let mut keeper = lock(keeper);
     keeper.calls_in_flight -= 1;
     if let Some(live) = &mut keeper.live {
@@ -159,7 +165,7 @@ pub fn retire_when_idle(keeper: &Mutex<Keeper>, idle: Duration) {
     if !idle_long_enough || keeper.calls_in_flight > 0 {
         return;
     }
-    if let Err(e) = (keeper.shim)("destroyNode", &json!([])) {
+    if let Err(e) = (keeper.shim)("destroyNode", &json!([]), 0) {
         eprintln!("membership_allocation_client: the allocation node did not stop: {e}");
         return;
     }
@@ -182,20 +188,25 @@ mod own {
     const IDLE_CHECK_EVERY: Duration = Duration::from_secs(5);
 
     extern "C" {
-        fn allocation_node_call(method: *const c_char, args_json: *const c_char) -> *mut c_char;
+        fn allocation_node_call(
+            method: *const c_char,
+            args_json: *const c_char,
+            wait_ms: i64,
+        ) -> *mut c_char;
         fn allocation_node_free(reply: *mut c_char);
     }
 
     static KEEPER: OnceLock<Mutex<Keeper>> = OnceLock::new();
 
-    fn shim(method: &str, args: &Value) -> Result<Value, String> {
+    fn shim(method: &str, args: &Value, wait_ms: i32) -> Result<Value, String> {
         let (Ok(method_c), Ok(args_c)) = (CString::new(method), CString::new(args.to_string()))
         else {
             return Err(format!("{method}: args not CString-safe"));
         };
         // SAFETY: both arguments are NUL-terminated and outlive the call, which
         // copies what it keeps; the reply is a heap string this side frees below.
-        let raw = unsafe { allocation_node_call(method_c.as_ptr(), args_c.as_ptr()) };
+        let raw =
+            unsafe { allocation_node_call(method_c.as_ptr(), args_c.as_ptr(), i64::from(wait_ms)) };
         if raw.is_null() {
             return Err(format!("{method}: no reply"));
         }
@@ -222,9 +233,9 @@ mod own {
         Err(format!("{method}: {error}"))
     }
 
-    fn through_keeper(method: &str, args: &Value, _timeout_ms: i32) -> Result<Value, String> {
+    fn through_keeper(method: &str, args: &Value, timeout_ms: i32) -> Result<Value, String> {
         match KEEPER.get() {
-            Some(keeper) => call(keeper, method, args),
+            Some(keeper) => call(keeper, method, args, timeout_ms),
             None => Err(format!("{method}: the allocation node is not installed")),
         }
     }
@@ -264,13 +275,15 @@ mod tests {
 
     use super::*;
 
-    type Calls = Arc<StdMutex<Vec<(String, Value)>>>;
+    type Calls = Arc<StdMutex<Vec<(String, Value, i32)>>>;
 
     fn recording(key_dir: Option<PathBuf>) -> (Mutex<Keeper>, Calls) {
         let calls = Arc::new(StdMutex::new(Vec::new()));
         let seen = Arc::clone(&calls);
-        let shim: Shim = Arc::new(move |method, args| {
-            seen.lock().unwrap().push((method.to_owned(), args.clone()));
+        let shim: Shim = Arc::new(move |method, args, wait_ms| {
+            seen.lock()
+                .unwrap()
+                .push((method.to_owned(), args.clone(), wait_ms));
             match method {
                 "newPrivateKey" => Ok(json!("0a0b0c")),
                 _ => Ok(Value::Null),
@@ -279,16 +292,16 @@ mod tests {
         (Mutex::new(Keeper::new(shim, key_dir)), calls)
     }
 
-    fn methods(calls: &StdMutex<Vec<(String, Value)>>) -> Vec<String> {
+    fn methods(calls: &StdMutex<Vec<(String, Value, i32)>>) -> Vec<String> {
         calls
             .lock()
             .unwrap()
             .iter()
-            .map(|(m, _)| m.clone())
+            .map(|(m, _, _)| m.clone())
             .collect()
     }
 
-    fn config_of(calls: &StdMutex<Vec<(String, Value)>>, at: usize) -> Value {
+    fn config_of(calls: &StdMutex<Vec<(String, Value, i32)>>, at: usize) -> Value {
         let text = calls.lock().unwrap()[at].1[0].as_str().unwrap().to_owned();
         serde_json::from_str(&text).unwrap()
     }
@@ -302,6 +315,7 @@ mod tests {
             keeper,
             "createNode",
             &json!([json!({ "bootstrapNodes": nodes }).to_string()]),
+            30_000,
         )
     }
 
@@ -376,7 +390,7 @@ mod tests {
         assert_eq!(methods(&calls), ["createNode"]);
         lock(&keeper).calls_in_flight = 0;
 
-        call(&keeper, "discoLookup", &json!(["s", ""])).unwrap();
+        call(&keeper, "discoLookup", &json!(["s", ""]), 0).unwrap();
         retire_when_idle(&keeper, Duration::ZERO);
         assert_eq!(
             methods(&calls),
@@ -387,5 +401,25 @@ mod tests {
 
         create_with(&keeper, &["A"]).unwrap();
         assert_eq!(methods(&calls).last().unwrap(), "createNode");
+    }
+
+    #[test]
+    fn a_call_reaches_the_node_with_its_callers_wait() {
+        let (keeper, calls) = recording(None);
+        create_with(&keeper, &["A"]).unwrap();
+        call(&keeper, "discoLookup", &json!(["s", ""]), 30_000).unwrap();
+        let waits: Vec<(String, i32)> = calls
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|(m, _, w)| (m.clone(), *w))
+            .collect();
+        assert_eq!(
+            waits,
+            [
+                ("createNode".to_owned(), 0),
+                ("discoLookup".to_owned(), 30_000)
+            ]
+        );
     }
 }
