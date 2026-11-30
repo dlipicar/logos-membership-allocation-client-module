@@ -18,7 +18,7 @@ constexpr char kService[] = "allocation-own-node-test";
 constexpr char kProto[] = "/allocation-own-node-test/1.0.0";
 
 json call(const char* method, const json& args) {
-    char* raw = allocation_node_call(method, args.dump().c_str());
+    char* raw = allocation_node_call(method, args.dump().c_str(), 0);
     json reply = raw ? json::parse(raw, nullptr, false) : json();
     allocation_node_free(raw);
     if (!reply.is_object() || !reply.value("success", false)) {
