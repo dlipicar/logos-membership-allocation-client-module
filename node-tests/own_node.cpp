@@ -65,6 +65,14 @@ bool connected(Libp2pModuleImpl& node, const std::string& peer) {
     return false;
 }
 
+bool reached(Libp2pModuleImpl& node, const std::string& peer) {
+    for (int i = 0; i < 40; ++i) {
+        if (connected(node, peer)) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(250));
+    }
+    return false;
+}
+
 bool gone_from(Libp2pModuleImpl& node, const std::string& peer) {
     for (int i = 0; i < 20; ++i) {
         if (!connected(node, peer)) return true;
@@ -104,6 +112,11 @@ LOGOS_TEST(a_loopback_only_client_node_finds_an_advertiser_and_gets_its_reply) {
     LOGOS_ASSERT_TRUE(advertiser.discoStartAdvertising(kService, "", "").success);
     const Peer at_advertiser = identity(advertiser);
 
+    Libp2pModuleImpl bystander(options);
+    LOGOS_ASSERT_TRUE(bystander.start().success);
+    LOGOS_ASSERT_TRUE(bystander.discoStart().success);
+    LOGOS_ASSERT_TRUE(bystander.connectPeer(at_registrar.id, at_registrar.addrs, 5000).success);
+
     const std::string key_hex = registrar.newPrivateKey("secp256k1").value.get<std::string>();
     LOGOS_ASSERT_FALSE(key_hex.empty());
 
@@ -122,9 +135,13 @@ LOGOS_TEST(a_loopback_only_client_node_finds_an_advertiser_and_gets_its_reply) {
     }
 
     LOGOS_ASSERT_TRUE(joined());
+    LOGOS_ASSERT_TRUE(reached(bystander, own_id));
     LOGOS_ASSERT_TRUE(call("discoRegisterInterest", json::array({kService})).value("success", false));
     const json record = found(at_advertiser.id);
     LOGOS_ASSERT_TRUE(record.is_object());
+    // A lookup closes what it leaves open, but for bootstrap peers and advertisers.
+    LOGOS_ASSERT_TRUE(gone_from(bystander, own_id));
+    LOGOS_ASSERT_TRUE(connected(registrar, own_id));
 
     std::string asked_by;
     std::string asked;
@@ -192,6 +209,7 @@ LOGOS_TEST(a_loopback_only_client_node_finds_an_advertiser_and_gets_its_reply) {
     LOGOS_ASSERT_TRUE(reborn["value"]["peerId"].get<std::string>() == own_id);
     LOGOS_ASSERT_TRUE(call("destroyNode", json::array()).value("success", false));
 
+    LOGOS_ASSERT_TRUE(bystander.stop().success);
     LOGOS_ASSERT_TRUE(advertiser.stop().success);
     LOGOS_ASSERT_TRUE(registrar.stop().success);
 }
