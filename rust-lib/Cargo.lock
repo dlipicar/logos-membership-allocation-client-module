@@ -115,7 +115,7 @@ dependencies = [
 
 [[package]]
 name = "membership_allocation_client_module"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "auth_vector",
  "hex",

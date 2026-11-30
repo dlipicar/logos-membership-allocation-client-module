@@ -32,7 +32,8 @@ of start.
   neither route through it nor hand it out.
 - Its key is created once and kept in `allocation_node.key` (mode 0600) in the module's
   persistence directory, so the peer id is stable. Treat the file as a secret.
-- It is stopped 30 s after its last use and brought up again on the next call.
+- Once up it stays up until the process ends, so a later lookup finds it joined. A call that
+  names a bootstrap peer it lacks replaces it.
 
 The argument and reply shapes are documented on the trait in `rust-lib/src/lib.rs`.
 

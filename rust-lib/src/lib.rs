@@ -17,7 +17,7 @@ pub trait MembershipAllocationClientModule: Send + 'static {
     /// of the DHT the allocators advertise on. This module asks through a
     /// libp2p node of its own, never through libp2p_module: it listens on
     /// loopback only, runs service discovery as a client, keeps one stored
-    /// key (see peer_id) and is stopped once nothing has used it for 30 s.
+    /// key (see peer_id) and stays up for the life of the process.
     /// The node is brought up on the given peers; with none, discovery is
     /// unavailable and only a configured allocator is asked.
     /// authType names the auth vector: any type the target

@@ -2,7 +2,6 @@ use std::fs;
 use std::io::{ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
@@ -12,15 +11,13 @@ const KEY_FILE_BEING_WRITTEN: &str = "allocation_node.key.tmp";
 // The last argument is how long the caller waits, in ms; 0 leaves it to the shim.
 pub type Shim = Arc<dyn Fn(&str, &Value, i32) -> Result<Value, String> + Send + Sync>;
 
-struct Live {
-    bootstrap_nodes: Vec<Value>,
-    used: Instant,
-}
-
 pub struct Keeper {
     shim: Shim,
     key_dir: Option<PathBuf>,
-    live: Option<Live>,
+    // The bootstrap nodes of the node that is up. Once up it stays up for the life of
+    // the process: on a populated DHT nim-libp2p does not finish stopping it, and the
+    // half-stopped node keeps its connections; a new node of its id then reaches nobody.
+    live: Option<Vec<Value>>,
     calls_in_flight: usize,
 }
 
@@ -105,25 +102,21 @@ impl Keeper {
             Err(e) if e.contains("already created") => {}
             Err(e) => return Err(e),
         }
-        self.live = Some(Live {
-            bootstrap_nodes,
-            used: Instant::now(),
-        });
+        self.live = Some(bootstrap_nodes);
         Ok(Value::Null)
     }
 
     fn create(&mut self, wanted: Vec<Value>) -> Result<Value, String> {
-        let Some(live) = &mut self.live else {
+        let Some(live) = &self.live else {
             return self.spawn(wanted);
         };
-        live.used = Instant::now();
-        let mut all = live.bootstrap_nodes.clone();
+        let mut all = live.clone();
         for node in wanted {
             if !all.iter().any(|known| known["peerId"] == node["peerId"]) {
                 all.push(node);
             }
         }
-        if all.len() == live.bootstrap_nodes.len() || self.calls_in_flight > 0 {
+        if all.len() == live.len() || self.calls_in_flight > 0 {
             return Ok(Value::Null);
         }
         self.retire();
@@ -159,24 +152,8 @@ pub fn call(
         Arc::clone(&keeper.shim)
     };
     let reply = shim(method, args, timeout_ms);
-    let mut keeper = lock(keeper);
-    keeper.calls_in_flight -= 1;
-    if let Some(live) = &mut keeper.live {
-        live.used = Instant::now();
-    }
+    lock(keeper).calls_in_flight -= 1;
     reply
-}
-
-pub fn retire_when_idle(keeper: &Mutex<Keeper>, idle: Duration) {
-    let mut keeper = lock(keeper);
-    let idle_long_enough = keeper
-        .live
-        .as_ref()
-        .is_some_and(|live| live.used.elapsed() >= idle);
-    if !idle_long_enough || keeper.calls_in_flight > 0 {
-        return;
-    }
-    keeper.retire();
 }
 
 #[cfg(not(test))]
@@ -184,15 +161,11 @@ mod own {
     use std::ffi::{c_char, CStr, CString};
     use std::path::PathBuf;
     use std::sync::{Arc, Mutex, OnceLock};
-    use std::time::Duration;
 
     use serde_json::Value;
 
-    use super::{call, retire_when_idle, Keeper};
+    use super::{call, Keeper};
     use crate::lp;
-
-    const IDLE: Duration = Duration::from_secs(30);
-    const IDLE_CHECK_EVERY: Duration = Duration::from_secs(5);
 
     extern "C" {
         fn allocation_node_call(
@@ -261,12 +234,6 @@ mod own {
             return;
         }
         lp::set_node(through_keeper);
-        std::thread::spawn(|| loop {
-            std::thread::sleep(IDLE_CHECK_EVERY);
-            if let Some(keeper) = KEEPER.get() {
-                retire_when_idle(keeper, IDLE);
-            }
-        });
     }
 }
 
@@ -392,51 +359,33 @@ mod tests {
     }
 
     #[test]
-    fn an_idle_node_is_retired_and_a_busy_one_is_kept() {
+    fn a_node_is_kept_between_calls_and_not_recreated_under_one() {
         let (keeper, calls) = recording(None);
         create_with(&keeper, &["A"]).unwrap();
-        retire_when_idle(&keeper, Duration::from_secs(3600));
-        assert_eq!(methods(&calls), ["createNode"]);
-
-        lock(&keeper).calls_in_flight = 1;
-        retire_when_idle(&keeper, Duration::ZERO);
-        create_with(&keeper, &["B"]).unwrap();
-        assert_eq!(methods(&calls), ["createNode"]);
-        lock(&keeper).calls_in_flight = 0;
-
-        call(&keeper, "discoLookup", &json!(["s", ""]), 0).unwrap();
-        retire_when_idle(&keeper, Duration::ZERO);
+        for _ in 0..2 {
+            call(&keeper, "discoLookup", &json!(["s", ""]), 0).unwrap();
+            create_with(&keeper, &["A"]).unwrap();
+        }
         assert_eq!(
             methods(&calls),
-            ["createNode", "discoLookup", "destroyNode"]
+            ["createNode", "discoLookup", "discoLookup"]
         );
-        retire_when_idle(&keeper, Duration::ZERO);
-        assert_eq!(methods(&calls).len(), 3);
 
-        create_with(&keeper, &["A"]).unwrap();
-        assert_eq!(methods(&calls).last().unwrap(), "createNode");
+        lock(&keeper).calls_in_flight = 1;
+        create_with(&keeper, &["B"]).unwrap();
+        assert_eq!(methods(&calls).len(), 3);
+        lock(&keeper).calls_in_flight = 0;
+        create_with(&keeper, &["B"]).unwrap();
+        assert_eq!(methods(&calls)[3..], ["destroyNode", "createNode"]);
     }
 
     #[test]
     fn a_node_whose_teardown_failed_is_created_again() {
         let (keeper, calls) = recording_with(None, true);
         create_with(&keeper, &["A"]).unwrap();
-        retire_when_idle(&keeper, Duration::ZERO);
-        create_with(&keeper, &["A"]).unwrap();
+        create_with(&keeper, &["A", "B"]).unwrap();
+        create_with(&keeper, &["A", "B"]).unwrap();
         assert_eq!(methods(&calls), ["createNode", "destroyNode", "createNode"]);
-
-        create_with(&keeper, &["A", "B"]).unwrap();
-        create_with(&keeper, &["A", "B"]).unwrap();
-        assert_eq!(
-            methods(&calls),
-            [
-                "createNode",
-                "destroyNode",
-                "createNode",
-                "destroyNode",
-                "createNode"
-            ]
-        );
     }
 
     #[test]
