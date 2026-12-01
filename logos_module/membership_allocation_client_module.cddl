@@ -1,0 +1,109 @@
+; -- metadata --
+_module = "membership_allocation_client_module"
+
+; membership_allocation_client_module v1: RLN membership allocation client over
+; a libp2p node of its own (logos-sdk-rust, confined async provider).
+;
+; Requests an RLN membership allocation from an allocator over
+; `/logos/paymaster/rln-membership/1.0.0`, optionally discovering allocators
+; through libp2p service discovery and optionally requesting an auth vector
+; payload from an `auth_provider` module over a Logos Core route.
+;
+; The module runs its own loopback-only libp2p node, persisting its secp256k1
+; identity key at `<state_dir>/allocation_node.key` (mode 0600) so `peer_id`
+; stays identical across restarts.
+
+; -- common types --
+
+membership_alloc.failure_kind =
+  "invalid_request" /
+  "auth_failed" /
+  "no_provider" /
+  "refused" /
+  "not_submitted" /
+  "unconfirmed" /
+  "failed"
+
+membership_alloc.discovery_status =
+  "unavailable" /
+  "not_joined" /
+  "none_advertising"
+
+membership_alloc.failure = {
+  kind: membership_alloc.failure_kind,
+  error: tstr .size (1..1024),
+  ? reason: tstr .size (1..256),
+  ? allocator_peer_id: tstr .size (1..128),
+  ? discovered: bool,
+  ? unconfirmed: bool,
+  ? discovery: membership_alloc.discovery_status,
+}
+
+membership_alloc.multiaddr = tstr .size (1..256)
+membership_alloc.peer_id_str = tstr .size (1..128)
+
+membership_alloc.candidate = {
+  peer_id: membership_alloc.peer_id_str,
+  addrs: [* membership_alloc.multiaddr],
+}
+
+; -- methods --
+
+; Request an RLN membership allocation from a discovered or configured allocator.
+membership_alloc.request_request = {
+  identity_commitment: bstr .size 32,
+  ? config: tstr .size (0..256),
+  ? rate: uint64,
+  ? auth_type: tstr .size (0..128),
+  ? auth_payload: bstr .size (0..4096),
+  ? auth_provider: tstr .size (0..128),
+  ? auth_args_json: tstr .size (0..16384),
+  ? discover: bool,
+  ? allocator_peer_id: tstr .size (0..128),
+  ? allocator_multiaddr: tstr .size (0..256),
+  ? bootstrap_peers: [* tstr .size (0..256)],
+}
+
+membership_alloc.request_response = {
+  status: "granted",
+  leaf_index: uint64,
+  id_commitment: bstr .size 32,
+  config_account: tstr .size (1..256),
+  allocator_peer_id: membership_alloc.peer_id_str,
+  discovered: bool,
+  ? tx_hash: tstr .size (1..256),
+} / {
+  status: "failed",
+  failure: membership_alloc.failure,
+}
+
+; Discover allocators currently advertising a (registry, auth_type) pair over
+; libp2p service discovery.
+membership_alloc.discover_request = {
+  config: tstr .size (0..256),
+  ? auth_type: tstr .size (0..128),
+  ? bootstrap_peers: [* tstr .size (0..256)],
+}
+
+membership_alloc.discover_response = {
+  status: "ok",
+  service_id: tstr .size (1..256),
+  candidates: [* membership_alloc.candidate],
+  joined: bool,
+  peers: uint32,
+  ? lookup_error: tstr .size (1..1024),
+} / {
+  status: "failed",
+  failure: membership_alloc.failure,
+}
+
+; Return the peer ID of this module's embedded libp2p allocation node.
+membership_alloc.peer_id_request = {}
+
+membership_alloc.peer_id_response = {
+  status: "ok",
+  peer_id: membership_alloc.peer_id_str,
+} / {
+  status: "failed",
+  failure: membership_alloc.failure,
+}

@@ -1,0 +1,30 @@
+[package]
+name = "membership_allocation_client_module"
+version = "0.3.3"
+edition = "2021"
+
+[workspace]
+resolver = "2"
+
+[lib]
+name = "logos_membership_allocation_client_module"
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+panic = "abort"
+
+[dependencies]
+serde_json = "1"
+hex = "0.4"
+membership_allocation_action = { git = "https://github.com/logos-co/logos-membership-allocation-crates", rev = "0d88b0eb9b820b3245e59fcf742b2a01ee011512" }
+paymaster_client = { git = "https://github.com/logos-co/logos-membership-allocation-crates", rev = "0d88b0eb9b820b3245e59fcf742b2a01ee011512" }
+paymaster_lp = { git = "https://github.com/logos-co/logos-membership-allocation-crates", rev = "0d88b0eb9b820b3245e59fcf742b2a01ee011512" }
+paymaster_wire = { git = "https://github.com/logos-co/logos-membership-allocation-crates", rev = "0d88b0eb9b820b3245e59fcf742b2a01ee011512" }
+logos-sdk = { path = "../logos-sdk-rust/crates/logos-sdk" }
+
+[build-dependencies]
+cc = "1"
+
+[dev-dependencies]
+auth_vector = { git = "https://github.com/logos-co/logos-membership-allocation-crates", rev = "0d88b0eb9b820b3245e59fcf742b2a01ee011512" }
+paymaster_lp = { git = "https://github.com/logos-co/logos-membership-allocation-crates", rev = "0d88b0eb9b820b3245e59fcf742b2a01ee011512", features = ["test-fake"] }

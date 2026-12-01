@@ -1,0 +1,14 @@
+; membership_allocation_client_module's configuration schema (CONFIG §2).
+; Supporting schema resolved against itself and the common schema only;
+; its root is `membership_alloc.configuration`.
+;
+; All fields are optional. Persistence directory always comes from
+; `init.state_dir` (never from configuration or environment variables).
+
+membership_alloc.configuration = {
+  ; Default bootstrap peers (`/…/p2p/<peerId>` multiaddrs) used when a
+  ; `request` or `discover` call omits `bootstrap_peers`.
+  ? default_bootstrap_peers: [* tstr .size (1..256)],
+  ; Module log verbosity written to standard error. Default "warn".
+  ? log_level: "error" / "warn" / "info" / "debug",
+}
