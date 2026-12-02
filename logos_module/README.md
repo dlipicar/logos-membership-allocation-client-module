@@ -66,8 +66,11 @@ instead, or add the rule.
 
 ## Limits
 
-- **A panic ends the process.** The crate is built with `panic = "abort"`, so the SDK cannot answer the
-  call or report the failure. Run the module in a process of its own (`hosted_dynamic`).
+- **A panic ends the process.** The crate is built with `panic = "abort"`. So a panic gives no
+  MODULE_ERROR answer, no `report_failure`, no `destroy` and no SDK teardown. Callers get what the Runtime
+  gives for a lost host process, and the instance's policy decides on a restart. Memory that is wiped on a
+  failure is not wiped then. Always place the module in a process of its own (`hosted_dynamic`): under
+  `direct_dynamic` a panic would end logosd.
 - **A cancelled or stopped call leaves its libp2p work running.** Four workers run the blocking calls
   and 64 more calls may wait. `_destroy` does not wait for a running one (`DestroyPolicy::Detach`): a DHT
   lookup can be stuck for long. It ends with the process.

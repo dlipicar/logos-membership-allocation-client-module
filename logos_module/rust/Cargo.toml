@@ -10,6 +10,9 @@ resolver = "2"
 name = "logos_membership_allocation_client_module"
 crate-type = ["cdylib", "rlib"]
 
+# Keep this. nim-libp2p calls own_node.rs's `extern "C"` callbacks on threads of its own, where a
+# panic aborts in any case. With unwinding the SDK's entries alone would survive a panic, and the
+# module would fail in two ways. The module runs in a host process of its own (README, Limits).
 [profile.release]
 panic = "abort"
 
