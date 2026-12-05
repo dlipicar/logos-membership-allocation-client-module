@@ -611,7 +611,7 @@ impl ConfinedProvider for AllocationClientAdapter {
             queue_bound: QUEUE_BOUND,
             on_full: FullQueuePolicy::Wait,
             on_destroy: DestroyPolicy::Detach,
-        });
+        })?;
 
         log_msg(
             LogLevel::Info,

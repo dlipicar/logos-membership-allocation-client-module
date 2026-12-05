@@ -2,24 +2,24 @@
   description = "membership_allocation_client_module: RLN membership allocation client as a Logos Core Rust SDK module";
 
   inputs = {
-    logos-sdk-common.url = "github:logos-co/logos-sdk-common/v0.1.4";
+    logos-sdk-common.url = "github:logos-co/logos-sdk-common/v0.1.11";
     logos-sdk-nim = {
-      url = "github:logos-co/logos-sdk-nim/v0.2.5";
+      url = "github:logos-co/logos-sdk-nim/v0.2.12";
       inputs.logos-sdk-common.follows = "logos-sdk-common";
     };
     logos-core-nim = {
-      url = "github:logos-co/logos-core-nim/v0.3.0";
+      url = "github:logos-co/logos-core-nim/v0.5.2";
       inputs.logos-sdk-common.follows = "logos-sdk-common";
       inputs.logos-sdk-nim.follows = "logos-sdk-nim";
     };
     logosd-nim = {
-      url = "github:logos-co/logosd-nim/v0.3.0";
+      url = "github:logos-co/logosd-nim/01d0ffca3e6590feed0ac67a0f00dc07cc32cc5f";
       inputs.logos-sdk-common.follows = "logos-sdk-common";
       inputs.logos-sdk-nim.follows = "logos-sdk-nim";
       inputs.logos-core-nim.follows = "logos-core-nim";
     };
     logos-sdk-rust = {
-      url = "github:logos-co/logos-sdk-rust/v0.1.3";
+      url = "github:logos-co/logos-sdk-rust/3e10bbaa19e8d82def2f1690e0ab02929846467a";
       inputs.logos-sdk-common.follows = "logos-sdk-common";
       inputs.logos-sdk-nim.follows = "logos-sdk-nim";
       inputs.logosd-nim.follows = "logosd-nim";

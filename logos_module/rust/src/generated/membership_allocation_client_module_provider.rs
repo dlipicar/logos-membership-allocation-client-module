@@ -107,7 +107,7 @@ unsafe fn c_in_logos_membership_alloc_Candidate_t(f__: &mut sdk__::convert::InFr
     sdk__::convert::depth_check(f__.depth)?;
     let s__ = unsafe { &*f__.src.cast::<t__::C::logos_membership_alloc_Candidate_t>() };
     loop { match f__.pc {
-        0 => { let n__ = sdk__::arena::counted(s__.addrs, s__.addrs_count)?; let mut out__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let el__ = unsafe { *s__.addrs.add(i__) }; out__.push(unsafe { sdk__::arena::in_text(el__)? }); } f__.entries.push((sdk__::cbor::Value::text("addrs"), sdk__::cbor::Value::Array(out__))); f__.pc = 1; }
+        0 => { let n__ = sdk__::arena::counted(s__.addrs, s__.addrs_count)?; let mut out__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let el__ = unsafe { *s__.addrs.add(i__) }; out__.push(unsafe { sdk__::arena::in_text(el__)? }); } f__.entries.push((sdk__::cbor::Value::text("addrs"), out__.finish())); f__.pc = 1; }
         1 => { f__.entries.push((sdk__::cbor::Value::text("peer_id"), unsafe { sdk__::arena::in_text(s__.peer_id)? })); f__.pc = 2; }
         _ => return ::core::result::Result::Ok(sdk__::convert::InAction::Done(sdk__::cbor::Value::Map(::core::mem::take(&mut f__.entries)))),
     } }
@@ -437,11 +437,11 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_6__: *mut t__::C::logos_membership_alloc_Discover_response_t = unsafe { *params[6].cast::<*mut t__::C::logos_membership_alloc_Discover_response_t>() };
                 if out_6__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[1].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.push((sdk__::cbor::Value::text("auth_type"), unsafe { sdk__::arena::in_text(val__)? })); }
-                    let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let lp__: *const t__::C::logos_tstr_size_0_256_t = unsafe { *params[3].cast::<*const t__::C::logos_tstr_size_0_256_t>() }; let lc__: usize = unsafe { *params[4].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let el__ = unsafe { *lp__.add(i__) }; xs__.push(unsafe { sdk__::arena::in_text(el__)? }); } entries__.push((sdk__::cbor::Value::text("bootstrap_peers"), sdk__::cbor::Value::Array(xs__))); }
-                    let val__: t__::C::logos_tstr_size_0_256_t = unsafe { *params[5].cast::<t__::C::logos_tstr_size_0_256_t>() }; entries__.push((sdk__::cbor::Value::text("config"), unsafe { sdk__::arena::in_text(val__)? }));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(3);
+                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[1].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.entry("auth_type", unsafe { sdk__::arena::in_text(val__)? }); }
+                    let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let lp__: *const t__::C::logos_tstr_size_0_256_t = unsafe { *params[3].cast::<*const t__::C::logos_tstr_size_0_256_t>() }; let lc__: usize = unsafe { *params[4].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let el__ = unsafe { *lp__.add(i__) }; xs__.push(unsafe { sdk__::arena::in_text(el__)? }); } entries__.entry("bootstrap_peers", xs__.finish()); }
+                    let val__: t__::C::logos_tstr_size_0_256_t = unsafe { *params[5].cast::<t__::C::logos_tstr_size_0_256_t>() }; entries__.entry("config", unsafe { sdk__::arena::in_text(val__)? });
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -511,19 +511,19 @@ impl<M: Provider> sdk__::provider::SharedRuntime for Runtime<M> {
                 let out_23__: *mut t__::C::logos_membership_alloc_Request_response_t = unsafe { *params[23].cast::<*mut t__::C::logos_membership_alloc_Request_response_t>() };
                 if out_23__.is_null() { return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter"); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_256_t = unsafe { *params[1].cast::<t__::C::logos_tstr_size_0_256_t>() }; entries__.push((sdk__::cbor::Value::text("allocator_multiaddr"), unsafe { sdk__::arena::in_text(val__)? })); }
-                    let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[3].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.push((sdk__::cbor::Value::text("allocator_peer_id"), unsafe { sdk__::arena::in_text(val__)? })); }
-                    let pres__ = unsafe { *params[4].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_16384_t = unsafe { *params[5].cast::<t__::C::logos_tstr_size_0_16384_t>() }; entries__.push((sdk__::cbor::Value::text("auth_args_json"), unsafe { sdk__::arena::in_text(val__)? })); }
-                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let bp__: t__::C::logos_bstr_size_0_4096_t = unsafe { *params[7].cast::<t__::C::logos_bstr_size_0_4096_t>() }; let bl__: usize = unsafe { *params[8].cast::<usize>() }; entries__.push((sdk__::cbor::Value::text("auth_payload"), unsafe { sdk__::arena::in_bytes(bp__, bl__)? })); }
-                    let pres__ = unsafe { *params[9].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[10].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.push((sdk__::cbor::Value::text("auth_provider"), unsafe { sdk__::arena::in_text(val__)? })); }
-                    let pres__ = unsafe { *params[11].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[12].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.push((sdk__::cbor::Value::text("auth_type"), unsafe { sdk__::arena::in_text(val__)? })); }
-                    let pres__ = unsafe { *params[13].cast::<bool>() }; if pres__ { let lp__: *const t__::C::logos_tstr_size_0_256_t = unsafe { *params[14].cast::<*const t__::C::logos_tstr_size_0_256_t>() }; let lc__: usize = unsafe { *params[15].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let el__ = unsafe { *lp__.add(i__) }; xs__.push(unsafe { sdk__::arena::in_text(el__)? }); } entries__.push((sdk__::cbor::Value::text("bootstrap_peers"), sdk__::cbor::Value::Array(xs__))); }
-                    let pres__ = unsafe { *params[16].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_256_t = unsafe { *params[17].cast::<t__::C::logos_tstr_size_0_256_t>() }; entries__.push((sdk__::cbor::Value::text("config"), unsafe { sdk__::arena::in_text(val__)? })); }
-                    let pres__ = unsafe { *params[18].cast::<bool>() }; if pres__ { let val__: bool = unsafe { *params[19].cast::<bool>() }; entries__.push((sdk__::cbor::Value::text("discover"), sdk__::cbor::Value::Bool(val__))); }
-                    let ptr__: *const [u8; 32] = unsafe { *params[20].cast::<*const [u8; 32]>() }; let ptr__ = sdk__::arena::present(ptr__)?; entries__.push((sdk__::cbor::Value::text("identity_commitment"), sdk__::cbor::Value::Bytes(unsafe { (&*ptr__)[..32].to_vec() })));
-                    let pres__ = unsafe { *params[21].cast::<bool>() }; if pres__ { let val__: u64 = unsafe { *params[22].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("rate"), sdk__::cbor::Value::Uint(val__))); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(11);
+                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_256_t = unsafe { *params[1].cast::<t__::C::logos_tstr_size_0_256_t>() }; entries__.entry("allocator_multiaddr", unsafe { sdk__::arena::in_text(val__)? }); }
+                    let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[3].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.entry("allocator_peer_id", unsafe { sdk__::arena::in_text(val__)? }); }
+                    let pres__ = unsafe { *params[4].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_16384_t = unsafe { *params[5].cast::<t__::C::logos_tstr_size_0_16384_t>() }; entries__.entry("auth_args_json", unsafe { sdk__::arena::in_text(val__)? }); }
+                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let bp__: t__::C::logos_bstr_size_0_4096_t = unsafe { *params[7].cast::<t__::C::logos_bstr_size_0_4096_t>() }; let bl__: usize = unsafe { *params[8].cast::<usize>() }; entries__.entry("auth_payload", unsafe { sdk__::arena::in_bytes(bp__, bl__)? }); }
+                    let pres__ = unsafe { *params[9].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[10].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.entry("auth_provider", unsafe { sdk__::arena::in_text(val__)? }); }
+                    let pres__ = unsafe { *params[11].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[12].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.entry("auth_type", unsafe { sdk__::arena::in_text(val__)? }); }
+                    let pres__ = unsafe { *params[13].cast::<bool>() }; if pres__ { let lp__: *const t__::C::logos_tstr_size_0_256_t = unsafe { *params[14].cast::<*const t__::C::logos_tstr_size_0_256_t>() }; let lc__: usize = unsafe { *params[15].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let el__ = unsafe { *lp__.add(i__) }; xs__.push(unsafe { sdk__::arena::in_text(el__)? }); } entries__.entry("bootstrap_peers", xs__.finish()); }
+                    let pres__ = unsafe { *params[16].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_256_t = unsafe { *params[17].cast::<t__::C::logos_tstr_size_0_256_t>() }; entries__.entry("config", unsafe { sdk__::arena::in_text(val__)? }); }
+                    let pres__ = unsafe { *params[18].cast::<bool>() }; if pres__ { let val__: bool = unsafe { *params[19].cast::<bool>() }; entries__.entry("discover", sdk__::cbor::Value::Bool(val__)); }
+                    let ptr__: *const [u8; 32] = unsafe { *params[20].cast::<*const [u8; 32]>() }; let ptr__ = sdk__::arena::present(ptr__)?; entries__.entry("identity_commitment", sdk__::cbor::Value::Bytes(unsafe { (&*ptr__)[..32].to_vec() }));
+                    let pres__ = unsafe { *params[21].cast::<bool>() }; if pres__ { let val__: u64 = unsafe { *params[22].cast::<u64>() }; entries__.entry("rate", sdk__::cbor::Value::Uint(val__)); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -609,11 +609,11 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_6__: *mut t__::C::logos_membership_alloc_Discover_response_t = unsafe { *params[6].cast::<*mut t__::C::logos_membership_alloc_Discover_response_t>() };
                 if out_6__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[1].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.push((sdk__::cbor::Value::text("auth_type"), unsafe { sdk__::arena::in_text(val__)? })); }
-                    let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let lp__: *const t__::C::logos_tstr_size_0_256_t = unsafe { *params[3].cast::<*const t__::C::logos_tstr_size_0_256_t>() }; let lc__: usize = unsafe { *params[4].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let el__ = unsafe { *lp__.add(i__) }; xs__.push(unsafe { sdk__::arena::in_text(el__)? }); } entries__.push((sdk__::cbor::Value::text("bootstrap_peers"), sdk__::cbor::Value::Array(xs__))); }
-                    let val__: t__::C::logos_tstr_size_0_256_t = unsafe { *params[5].cast::<t__::C::logos_tstr_size_0_256_t>() }; entries__.push((sdk__::cbor::Value::text("config"), unsafe { sdk__::arena::in_text(val__)? }));
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(3);
+                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[1].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.entry("auth_type", unsafe { sdk__::arena::in_text(val__)? }); }
+                    let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let lp__: *const t__::C::logos_tstr_size_0_256_t = unsafe { *params[3].cast::<*const t__::C::logos_tstr_size_0_256_t>() }; let lc__: usize = unsafe { *params[4].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let el__ = unsafe { *lp__.add(i__) }; xs__.push(unsafe { sdk__::arena::in_text(el__)? }); } entries__.entry("bootstrap_peers", xs__.finish()); }
+                    let val__: t__::C::logos_tstr_size_0_256_t = unsafe { *params[5].cast::<t__::C::logos_tstr_size_0_256_t>() }; entries__.entry("config", unsafe { sdk__::arena::in_text(val__)? });
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -626,6 +626,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_6_addr__ = out_6__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::discover(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -644,6 +645,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_6_addr__ as *mut t__::C::logos_membership_alloc_Discover_response_t) = loc_6__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -666,6 +668,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_0_addr__ = out_0__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::peer_id(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -684,6 +687,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_0_addr__ as *mut t__::C::logos_membership_alloc_Peer_id_response_t) = loc_0__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
@@ -693,19 +697,19 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let out_23__: *mut t__::C::logos_membership_alloc_Request_response_t = unsafe { *params[23].cast::<*mut t__::C::logos_membership_alloc_Request_response_t>() };
                 if out_23__.is_null() { return ::std::boxed::Box::pin(async { sdk__::diag::fail(sdk__::failure::ErrorCode::Module, "null output parameter") }); }
                 let req_res__: ::core::result::Result<sdk__::cbor::Value, ::std::string::String> = (|| -> ::core::result::Result<sdk__::cbor::Value, ::std::string::String> {
-                    let mut entries__ = ::std::vec::Vec::new();
-                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_256_t = unsafe { *params[1].cast::<t__::C::logos_tstr_size_0_256_t>() }; entries__.push((sdk__::cbor::Value::text("allocator_multiaddr"), unsafe { sdk__::arena::in_text(val__)? })); }
-                    let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[3].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.push((sdk__::cbor::Value::text("allocator_peer_id"), unsafe { sdk__::arena::in_text(val__)? })); }
-                    let pres__ = unsafe { *params[4].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_16384_t = unsafe { *params[5].cast::<t__::C::logos_tstr_size_0_16384_t>() }; entries__.push((sdk__::cbor::Value::text("auth_args_json"), unsafe { sdk__::arena::in_text(val__)? })); }
-                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let bp__: t__::C::logos_bstr_size_0_4096_t = unsafe { *params[7].cast::<t__::C::logos_bstr_size_0_4096_t>() }; let bl__: usize = unsafe { *params[8].cast::<usize>() }; entries__.push((sdk__::cbor::Value::text("auth_payload"), unsafe { sdk__::arena::in_bytes(bp__, bl__)? })); }
-                    let pres__ = unsafe { *params[9].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[10].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.push((sdk__::cbor::Value::text("auth_provider"), unsafe { sdk__::arena::in_text(val__)? })); }
-                    let pres__ = unsafe { *params[11].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[12].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.push((sdk__::cbor::Value::text("auth_type"), unsafe { sdk__::arena::in_text(val__)? })); }
-                    let pres__ = unsafe { *params[13].cast::<bool>() }; if pres__ { let lp__: *const t__::C::logos_tstr_size_0_256_t = unsafe { *params[14].cast::<*const t__::C::logos_tstr_size_0_256_t>() }; let lc__: usize = unsafe { *params[15].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = ::std::vec::Vec::with_capacity(n__); for i__ in 0..n__ { let el__ = unsafe { *lp__.add(i__) }; xs__.push(unsafe { sdk__::arena::in_text(el__)? }); } entries__.push((sdk__::cbor::Value::text("bootstrap_peers"), sdk__::cbor::Value::Array(xs__))); }
-                    let pres__ = unsafe { *params[16].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_256_t = unsafe { *params[17].cast::<t__::C::logos_tstr_size_0_256_t>() }; entries__.push((sdk__::cbor::Value::text("config"), unsafe { sdk__::arena::in_text(val__)? })); }
-                    let pres__ = unsafe { *params[18].cast::<bool>() }; if pres__ { let val__: bool = unsafe { *params[19].cast::<bool>() }; entries__.push((sdk__::cbor::Value::text("discover"), sdk__::cbor::Value::Bool(val__))); }
-                    let ptr__: *const [u8; 32] = unsafe { *params[20].cast::<*const [u8; 32]>() }; let ptr__ = sdk__::arena::present(ptr__)?; entries__.push((sdk__::cbor::Value::text("identity_commitment"), sdk__::cbor::Value::Bytes(unsafe { (&*ptr__)[..32].to_vec() })));
-                    let pres__ = unsafe { *params[21].cast::<bool>() }; if pres__ { let val__: u64 = unsafe { *params[22].cast::<u64>() }; entries__.push((sdk__::cbor::Value::text("rate"), sdk__::cbor::Value::Uint(val__))); }
-                    ::core::result::Result::Ok(sdk__::cbor::Value::Map(entries__))
+                    let mut entries__ = sdk__::convert::PartialMap::new(11);
+                    let pres__ = unsafe { *params[0].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_256_t = unsafe { *params[1].cast::<t__::C::logos_tstr_size_0_256_t>() }; entries__.entry("allocator_multiaddr", unsafe { sdk__::arena::in_text(val__)? }); }
+                    let pres__ = unsafe { *params[2].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[3].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.entry("allocator_peer_id", unsafe { sdk__::arena::in_text(val__)? }); }
+                    let pres__ = unsafe { *params[4].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_16384_t = unsafe { *params[5].cast::<t__::C::logos_tstr_size_0_16384_t>() }; entries__.entry("auth_args_json", unsafe { sdk__::arena::in_text(val__)? }); }
+                    let pres__ = unsafe { *params[6].cast::<bool>() }; if pres__ { let bp__: t__::C::logos_bstr_size_0_4096_t = unsafe { *params[7].cast::<t__::C::logos_bstr_size_0_4096_t>() }; let bl__: usize = unsafe { *params[8].cast::<usize>() }; entries__.entry("auth_payload", unsafe { sdk__::arena::in_bytes(bp__, bl__)? }); }
+                    let pres__ = unsafe { *params[9].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[10].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.entry("auth_provider", unsafe { sdk__::arena::in_text(val__)? }); }
+                    let pres__ = unsafe { *params[11].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_128_t = unsafe { *params[12].cast::<t__::C::logos_tstr_size_0_128_t>() }; entries__.entry("auth_type", unsafe { sdk__::arena::in_text(val__)? }); }
+                    let pres__ = unsafe { *params[13].cast::<bool>() }; if pres__ { let lp__: *const t__::C::logos_tstr_size_0_256_t = unsafe { *params[14].cast::<*const t__::C::logos_tstr_size_0_256_t>() }; let lc__: usize = unsafe { *params[15].cast::<usize>() }; let n__ = sdk__::arena::counted(lp__, lc__)?; let mut xs__ = sdk__::convert::PartialArray::new(n__); for i__ in 0..n__ { let el__ = unsafe { *lp__.add(i__) }; xs__.push(unsafe { sdk__::arena::in_text(el__)? }); } entries__.entry("bootstrap_peers", xs__.finish()); }
+                    let pres__ = unsafe { *params[16].cast::<bool>() }; if pres__ { let val__: t__::C::logos_tstr_size_0_256_t = unsafe { *params[17].cast::<t__::C::logos_tstr_size_0_256_t>() }; entries__.entry("config", unsafe { sdk__::arena::in_text(val__)? }); }
+                    let pres__ = unsafe { *params[18].cast::<bool>() }; if pres__ { let val__: bool = unsafe { *params[19].cast::<bool>() }; entries__.entry("discover", sdk__::cbor::Value::Bool(val__)); }
+                    let ptr__: *const [u8; 32] = unsafe { *params[20].cast::<*const [u8; 32]>() }; let ptr__ = sdk__::arena::present(ptr__)?; entries__.entry("identity_commitment", sdk__::cbor::Value::Bytes(unsafe { (&*ptr__)[..32].to_vec() }));
+                    let pres__ = unsafe { *params[21].cast::<bool>() }; if pres__ { let val__: u64 = unsafe { *params[22].cast::<u64>() }; entries__.entry("rate", sdk__::cbor::Value::Uint(val__)); }
+                    ::core::result::Result::Ok(entries__.finish())
                 })();
                 let mut req_val__ = match req_res__ {
                     ::core::result::Result::Ok(v__) => v__,
@@ -718,6 +722,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 let owner_addr__ = response_owner as usize;
                 let out_23_addr__ = out_23__ as usize;
                 let m__ = ::std::rc::Rc::clone(&self.0);
+                let live__ = inv.clone();
                 ::std::boxed::Box::pin(async move {
                 let resp__ = match M::request(m__, inv, req__).await {
                     ::core::result::Result::Ok(v__) => v__,
@@ -736,6 +741,7 @@ impl<M: ConfinedProvider> sdk__::async_provider::ConfinedRuntime for ConfinedRun
                 if let ::core::result::Result::Err(e__) = out_res__ {
                     return sdk__::diag::fail(sdk__::failure::ErrorCode::Module, &e__);
                 }
+                if let ::core::result::Result::Err(f__) = live__.check_instance() { return sdk__::diag::failure_result(&f__); }
                 unsafe { *(out_23_addr__ as *mut t__::C::logos_membership_alloc_Request_response_t) = loc_23__; }
                 unsafe { *(owner_addr__ as *mut sdk__::abi::LogosResponseOwner) = arena__.into_owner(); }
                 sdk__::diag::ok_result()
