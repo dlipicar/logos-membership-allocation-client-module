@@ -576,8 +576,17 @@ fn validate_bootstrap_peers(peers: &[BoundedText<1, 256>]) -> Result<Vec<String>
     Ok(out)
 }
 
+/// Gives the SDK's panic hook the whole library (MODULE-KIT §6). The crate aborts on a panic
+/// (Cargo.toml), so the hook is the only code that runs for one: from the first call on, no panic
+/// of this library prints its message, on any thread.
+fn quiet_panics() {
+    sdk::panic::reinstall_panic_hook(sdk::panic::HookScope::WholeLibrary);
+}
+
 impl ConfinedProvider for AllocationClientAdapter {
     fn init(init: ConfinedModuleInit, config: Configuration) -> Result<Self, Failure> {
+        // First: no dependency installs a hook of its own, so there is nothing to wait for.
+        quiet_panics();
         let Some(state_dir) = init.state_dir.clone().filter(|d| !d.is_empty()) else {
             return Err(Failure::module(
                 "membership_allocation_client_module needs a state directory",
@@ -772,5 +781,45 @@ mod tests {
         let ok =
             vec![BoundedText::<1, 256>::new("/ip4/127.0.0.1/tcp/30303/p2p/16Uiu2A".to_owned()).unwrap()];
         assert_eq!(validate_bootstrap_peers(&ok).unwrap().len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod panic_tests {
+    /// What the planted panic says. It must not reach standard error.
+    const TOKEN: &str = "planted-5c2e91";
+    const PROBE: &str = "LCN_MODULE_PANIC_PROBE";
+
+    /// The panic is on a thread the SDK does not know, as the library's own are. Each probe runs in
+    /// a child process, without output capture, and its standard error is read.
+    fn stderr_of(probe: &str) -> String {
+        let out = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "logos_module::panic_tests::a_panic_prints_no_message"])
+            .args(["--nocapture", "--test-threads=1"])
+            .env(PROBE, probe)
+            .output()
+            .unwrap();
+        let stderr = String::from_utf8_lossy(&out.stderr).into_owned();
+        assert!(out.status.success(), "{stderr}");
+        stderr
+    }
+
+    #[test]
+    fn a_panic_prints_no_message() {
+        match std::env::var(PROBE).as_deref() {
+            Ok(probe) => {
+                if probe == "init's call" {
+                    super::quiet_panics();
+                }
+                assert!(std::thread::spawn(|| panic!("{TOKEN}")).join().is_err());
+            }
+            Err(_) => {
+                let quiet = stderr_of("init's call");
+                assert!(quiet.contains("(message not printed)"), "{quiet}");
+                assert!(!quiet.contains(TOKEN), "{quiet}");
+                // The control: without the call the message is printed, so the test would see it.
+                assert!(stderr_of("no call").contains(TOKEN));
+            }
+        }
     }
 }

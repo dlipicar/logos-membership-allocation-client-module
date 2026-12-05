@@ -71,6 +71,9 @@ instead, or add the rule.
   gives for a lost host process, and the instance's policy decides on a restart. Memory that is wiped on a
   failure is not wiped then. Always place the module in a process of its own (`hosted_dynamic`): under
   `direct_dynamic` a panic would end logosd.
+  No panic prints its message: `init` gives the SDK's panic hook the whole library
+  (`HookScope::WholeLibrary`), so a panic on any of its threads, nim-libp2p's callbacks included,
+  writes its location and a fixed text.
 - **A cancelled or stopped call leaves its libp2p work running.** Four workers run the blocking calls
   and 64 more calls may wait. `_destroy` does not wait for a running one (`DestroyPolicy::Detach`): a DHT
   lookup can be stuck for long. It ends with the process.
