@@ -65,6 +65,8 @@ fn main() {
             println!("cargo:rustc-link-lib=dl");
         } else if target_os == "macos" {
             println!("cargo:rustc-link-lib=c++");
+            // nim's urandom calls SecRandomCopyBytes there.
+            println!("cargo:rustc-link-lib=framework=Security");
         }
     }
 }

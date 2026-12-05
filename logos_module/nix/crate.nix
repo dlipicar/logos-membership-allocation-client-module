@@ -13,8 +13,21 @@ let
     cargo = toolchain;
     rustc = toolchain;
   };
-  ext = if pkgs.stdenv.hostPlatform.isDarwin then "dylib" else "so";
+  isDarwin = pkgs.stdenv.hostPlatform.isDarwin;
+  ext = if isDarwin then "dylib" else "so";
   libName = "liblogos_membership_allocation_client_module.${ext}";
+  # nim-libp2p's cbind output holds both `liblibp2p.a` and `liblibp2p.dylib`. macOS's ld has no
+  # `-Bstatic`, so `build.rs`'s `static=libp2p` would take the dylib, which no package ships. The
+  # crate links the archive alone there; Linux links it already.
+  libp2pDir =
+    if isDarwin then
+      pkgs.runCommand "nim-libp2p-cbind-static" { } ''
+        mkdir -p $out/lib
+        ln -s ${libp2p}/include $out/include
+        ln -s ${libp2p}/lib/liblibp2p.a $out/lib/liblibp2p.a
+      ''
+    else
+      libp2p;
   # Strip rustc's auto-generated cdylib export list (`*/list`) so the canonical
   # `.map`/`.exports` passed by `build.rs` is the sole version script (hides
   # `libp2p_*`, `liblibp2pNimMain`, `allocation_node_*`, `lp_*`, `cbor_*`).
@@ -51,7 +64,7 @@ rustPlatform.buildRustPackage {
     };
   };
   cargoBuildFlags = [ "--lib" ];
-  LIBP2P_CBIND_DIR = "${libp2p}";
+  LIBP2P_CBIND_DIR = "${libp2pDir}";
   RUSTFLAGS = "-C linker=${cdylibLinker}";
   checkType = "debug";
   doCheck = true;
