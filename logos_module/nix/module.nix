@@ -98,7 +98,6 @@ let
         --out $TMPDIR/gen $TMPDIR/gen/membership_allocation_client_module.lcnbd
       for f in membership_allocation_client_module_types.rs \
                membership_allocation_client_module_provider.rs \
-               membership_allocation_client_module_client.rs \
                membership_allocation_client_module_module.rs \
                membership_allocation_client_module.map \
                membership_allocation_client_module.exports; do
